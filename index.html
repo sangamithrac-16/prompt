@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Chat</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #181b22;
+      --surface-2: #222631;
+      --border: #2c313e;
+      --text: #eceff4;
+      --muted: #9aa4b2;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --user-bg: #2563eb;
+      --error: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 15px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select, input[type="password"], input[type="text"] {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    select:focus, input:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    #apiKey {
+      width: 210px;
+    }
+
+    #model {
+      width: 190px;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      color: var(--text);
+      border-color: #3e4556;
+    }
+
+    /* Chat Area */
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .chat-container {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      padding: 48px 16px;
+    }
+
+    .empty-state h1 {
+      color: var(--text);
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .empty-state p {
+      font-size: 14px;
+    }
+
+    .message {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 100%;
+    }
+
+    .message.user {
+      align-items: flex-end;
+    }
+
+    .message.assistant {
+      align-items: flex-start;
+    }
+
+    .role-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 14.5px;
+      line-height: 1.6;
+      max-width: 88%;
+      word-wrap: break-word;
+    }
+
+    .message.user .bubble {
+      background: var(--user-bg);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+      white-space: pre-wrap;
+    }
+
+    .message.assistant .bubble {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+      width: fit-content;
+    }
+
+    .message.error .bubble {
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    .bubble pre {
+      background: #0b0d11;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      margin: 8px 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+    }
+
+    .bubble code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .bubble pre code {
+      background: none;
+      padding: 0;
+    }
+
+    .bubble p + p {
+      margin-top: 8px;
+    }
+
+    .typing {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    /* Prompt Composer */
+    footer {
+      padding: 12px 16px 18px;
+      background: linear-gradient(to top, var(--bg) 80%, transparent);
+      display: flex;
+      justify-content: center;
+    }
+
+    .composer {
+      width: 100%;
+      max-width: 780px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .composer:focus-within {
+      border-color: var(--accent);
+    }
+
+    textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14.5px;
+      line-height: 1.5;
+      resize: none;
+      max-height: 180px;
+      min-height: 24px;
+      padding: 4px 2px;
+      outline: none;
+    }
+
+    textarea::placeholder {
+      color: var(--muted);
+    }
+
+    #sendBtn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    #sendBtn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    #sendBtn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>AI Assistant</span>
+    </div>
+
+    <div class="controls">
+      <select id="provider" aria-label="API Provider">
+        <option value="groq">Groq</option>
+        <option value="gemini">Gemini</option>
+      </select>
+
+      <input
+        id="model"
+        type="text"
+        aria-label="Model name"
+        placeholder="Model name"
+      />
+
+      <input
+        id="apiKey"
+        type="password"
+        aria-label="API Key"
+        placeholder="Paste API key..."
+        autocomplete="off"
+      />
+
+      <button id="clearBtn" class="btn-secondary" type="button">New Chat</button>
+    </div>
+  </header>
+
+  <main id="chatScroll">
+    <div id="chat" class="chat-container">
+      <div id="emptyState" class="empty-state">
+        <h1>How can I help you today?</h1>
+        <p>Select Groq or Gemini, enter your API key above, and type a prompt below.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <form id="promptForm" class="composer">
+      <textarea
+        id="promptInput"
+        rows="1"
+        placeholder="Ask anything... (Enter to send, Shift+Enter for new line)"
+      ></textarea>
+      <button id="sendBtn" type="submit">Send</button>
+    </form>
+  </footer>
+
+  <script>
+    const DEFAULT_MODELS = {
+      groq: "llama-3.3-70b-versatile",
+      gemini: "gemini-2.5-flash"
+    };
+
+    const providerEl = document.getElementById("provider");
+    const modelEl = document.getElementById("model");
+    const apiKeyEl = document.getElementById("apiKey");
+    const clearBtn = document.getElementById("clearBtn");
+    const chatEl = document.getElementById("chat");
+    const chatScroll = document.getElementById("chatScroll");
+    const emptyState = document.getElementById("emptyState");
+    const promptForm = document.getElementById("promptForm");
+    const promptInput = document.getElementById("promptInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    let history = [];
+    let isBusy = false;
+
+    // Load saved settings
+    function loadSettings() {
+      const savedProvider = localStorage.getItem("ai_provider") || "groq";
+      providerEl.value = savedProvider;
+      apiKeyEl.value = localStorage.getItem(`ai_key_${savedProvider}`) || "";
+      modelEl.value = localStorage.getItem(`ai_model_${savedProvider}`) || DEFAULT_MODELS[savedProvider];
+    }
+
+    providerEl.addEventListener("change", () => {
+      const p = providerEl.value;
+      localStorage.setItem("ai_provider", p);
+      apiKeyEl.value = localStorage.getItem(`ai_key_${p}`) || "";
+      modelEl.value = localStorage.getItem(`ai_model_${p}`) || DEFAULT_MODELS[p];
+    });
+
+    apiKeyEl.addEventListener("input", () => {
+      localStorage.setItem(`ai_key_${providerEl.value}`, apiKeyEl.value.trim());
+    });
+
+    modelEl.addEventListener("input", () => {
+      localStorage.setItem(`ai_model_${providerEl.value}`, modelEl.value.trim());
+    });
+
+    clearBtn.addEventListener("click", () => {
+      if (isBusy) return;
+      history = [];
+      chatEl.innerHTML = "";
+      chatEl.appendChild(emptyState);
+      emptyState.style.display = "block";
+      promptInput.focus();
+    });
+
+    // Auto-resize textarea
+    promptInput.addEventListener("input", () => {
+      promptInput.style.height = "auto";
+      promptInput.style.height = Math.min(promptInput.scrollHeight, 180) + "px";
+    });
+
+    promptInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        promptForm.requestSubmit();
+      }
+    });
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // Minimal safe markdown formatter (code blocks, inline code, bold, paragraphs)
+    function formatMarkdown(text) {
+      const escaped = escapeHtml(text.replace(/\r\n/g, "\n"));
+      const blocks = [];
+      const withPlaceholders = escaped.replace(/```[^\n]*\n([\s\S]*?)```/g, (_, code) => {
+        const idx = blocks.length;
+        blocks.push(`<pre><code>${code.trimEnd()}</code></pre>`);
+        return `\n\n@@CODEBLOCK_${idx}@@\n\n`;
+      });
+
+      const formatted = withPlaceholders
+        .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+        .split(/\n{2,}/)
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((para) => {
+          const match = para.match(/^@@CODEBLOCK_(\d+)@@$/);
+          if (match) return blocks[Number(match[1])];
+          return `<p>${para.replace(/\n/g, "<br>")}</p>`;
+        })
+        .join("");
+
+      return formatted.replace(/@@CODEBLOCK_(\d+)@@/g, (_, idx) => blocks[Number(idx)]);
+    }
+
+    function appendMessage(role, content, isError = false) {
+      emptyState.style.display = "none";
+
+      const wrapper = document.createElement("div");
+      wrapper.className = `message ${role}${isError ? " error" : ""}`;
+
+      const label = document.createElement("div");
+      label.className = "role-label";
+      label.textContent = role === "user" ? "You" : (isError ? "Error" : providerEl.options[providerEl.selectedIndex].text);
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+
+      if (role === "user" || isError) {
+        bubble.textContent = content;
+      } else {
+        bubble.innerHTML = formatMarkdown(content);
+      }
+
+      wrapper.appendChild(label);
+      wrapper.appendChild(bubble);
+      chatEl.appendChild(wrapper);
+      chatScroll.scrollTop = chatScroll.scrollHeight;
+      return bubble;
+    }
+
+    async function callGroq(apiKey, model, messages) {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({ model, messages })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error?.message || `Groq HTTP ${res.status}`);
+      }
+      return data.choices?.[0]?.message?.content || "";
+    }
+
+    async function callGemini(apiKey, model, messages) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const contents = messages.map((m) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.content }]
+      }));
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({ contents })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
+      }
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      return parts.map((p) => p.text || "").join("") || "(Empty response)";
+    }
+
+    promptForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (isBusy) return;
+
+      const text = promptInput.value.trim();
+      if (!text) return;
+
+      const provider = providerEl.value;
+      const apiKey = apiKeyEl.value.trim();
+      const model = modelEl.value.trim() || DEFAULT_MODELS[provider];
+
+      if (!apiKey) {
+        appendMessage("assistant", `Please enter your ${provider === "groq" ? "Groq" : "Gemini"} API key in the top bar first.`, true);
+        apiKeyEl.focus();
+        return;
+      }
+
+      promptInput.value = "";
+      promptInput.style.height = "auto";
+      appendMessage("user", text);
+      history.push({ role: "user", content: text });
+
+      isBusy = true;
+      sendBtn.disabled = true;
+      const thinkingBubble = appendMessage("assistant", "Thinking...");
+      thinkingBubble.classList.add("typing");
+
+      try {
+        const reply = provider === "groq"
+          ? await callGroq(apiKey, model, history)
+          : await callGemini(apiKey, model, history);
+
+        thinkingBubble.classList.remove("typing");
+        thinkingBubble.innerHTML = formatMarkdown(reply);
+        history.push({ role: "assistant", content: reply });
+      } catch (err) {
+        history.pop();
+        thinkingBubble.parentElement.classList.add("error");
+        thinkingBubble.parentElement.querySelector(".role-label").textContent = "Error";
+        thinkingBubble.classList.remove("typing");
+        thinkingBubble.textContent = err.message || "Request failed.";
+      } finally {
+        isBusy = false;
+        sendBtn.disabled = false;
+        chatScroll.scrollTop = chatScroll.scrollHeight;
+        promptInput.focus();
+      }
+    });
+
+    loadSettings();
+  </script>
+</body>
+</html>
